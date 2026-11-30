@@ -195,6 +195,10 @@ public struct AlertBook: Sendable, Codable, Equatable {
         for i in alerts.indices where alerts[i].isActive && (server == nil || alerts[i].serverID == server) { alerts[i].acknowledged = true }
     }
 
+    /// Replaces every mute at once (a config import). An id whose alert has not been raised here yet stays muted for
+    /// when it is.
+    public mutating func setMuted(_ ids: Set<String>) { muted = ids }
+
     public mutating func mute(_ id: String, _ on: Bool = true) {
         if on { muted.insert(id) } else { muted.remove(id) }
     }

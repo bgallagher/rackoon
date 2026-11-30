@@ -39,7 +39,7 @@
     "serverSettings": {"type": "object", "additionalProperties": {"$ref": "#/$defs/serverSettings"}},
     "customIcons": {
       "type": "object",
-      "propertyNames": {"pattern": "^[0-9a-f]{64}$"},
+      "propertyNames": {"pattern": "^[0-9a-f]{16,64}$"},
       "additionalProperties": {"type": "string", "description": "base64 PNG"}
     },
     "secrets": {
@@ -75,7 +75,7 @@
       "type": "object",
       "required": ["host", "port", "type", "key"],
       "properties": {
-        "host": {"type": "string", "minLength": 1},
+        "host": {"type": "string", "pattern": "^[A-Za-z0-9._:-]+$"},
         "port": {"type": "integer", "minimum": 1, "maximum": 65535},
         "type": {"type": "string", "pattern": "^[a-z0-9@.-]+$"},
         "key": {"type": "string", "description": "base64 of the wire-format public key"}

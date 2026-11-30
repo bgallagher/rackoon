@@ -30,11 +30,14 @@ document whose `version` is greater than 1 is refused ("made by a newer Rackoon"
 }
 ```
 
-- `servers`: in the exporter's saved order. An empty `user` reads as no user. `host`, `user` and `port` are what that device connects with. `sshConfigAlias`
-  and `identityFile` only mean something on a Mac. `resolved` is what a Mac's `ssh -G` said the alias connects to, so a
-  device without that ~/.ssh/config still gets a real address.
-- `hostKeys`: trusted keys by the address they are pinned for (`host` lower-case, `port`), `type` as ssh names it, `key`
-  base64 of the wire-format key (as in known_hosts). A host may have several (a Mac's known_hosts often does).
+- `servers`: in the exporter's saved order. An empty `user` reads as no user. `host`, `user` and `port` are what that
+  device connects with. `sshConfigAlias` and `identityFile` only mean something on a Mac. `resolved` is what the Mac's
+  `ssh -G` says the server connects to (host name, user and port after ~/.ssh/config), so a device without that config,
+  or without the Mac's user name as its default, still gets the real address and user.
+- `hostKeys`: trusted keys by the address they are pinned for (`host`, compared ignoring case, and `port`), `type` as
+  ssh names it, `key` base64 of the wire-format key (as in known_hosts). A host may have several (a Mac's known_hosts
+  often does). `host` is a plain host name or IP address: letters, digits, `.`, `-`, `_` and `:` only, so it can never
+  be a known_hosts pattern (`*`, `?`, `!`) or list (`,`); a document with any other `host` is refused.
 - `signIn`: per server, `method` is `tailscale` (SSH `none`), `key`, `password` or `system` (a Mac's own ssh setup:
   agent, ~/.ssh/config, default keys). `keyName` is for display. Never a secret.
 - `preferences`: catalog ids from `config-transfer.json` whose `part` is `preferences`, each with its catalog `type`. A
@@ -43,7 +46,8 @@ document whose `version` is greater than 1 is refused ("made by a newer Rackoon"
   (`<stack id>[|<service>]` or `service:<id>`) to an icon id (`""` = the letter); `services` maps a service id to shown
   or hidden; `vulnerabilityLookup` is the per-server opt-in; `mutedAlerts` are alert ids with the server id taken off
   (`<source>|<key>`). The entry `"*"` holds rules for every server and only uses `services`.
-- `customIcons`: images the user added, keyed by the sha256 hex their `custom:` icon id names. Files only, never a QR.
+- `customIcons`: images the user added, keyed by the lower-case hex their `custom:` icon id names (16 to 64
+  characters; the apps use the first 32 of the PNG's SHA-256). Files only, never a QR.
 - `secrets`: per server `password`, or `privateKey` (OpenSSH or PEM text) with an optional `passphrase`, and `keyName`.
   **Only inside an encrypted file.** A reader drops `secrets` from a plain document and from a QR transfer, and drops
   `customIcons` from a QR transfer.
@@ -103,16 +107,19 @@ another.
 
 `scenarios/config-merge.json` holds the cases. Every core plans an import the same way:
 
-1. **Fit the incoming servers to this platform.** Off the Mac, a server with an `sshConfigAlias` and a `resolved` entry
-   takes `resolved`'s host, user and port, and `sshConfigAlias` and `identityFile` are dropped (`identityFile` is
-   dropped on every platform but the Mac).
+1. **Fit the incoming servers to this platform.** Off the Mac, a server with a `resolved` entry takes the host, user
+   and port it names (each one it names), and `sshConfigAlias`, `identityFile` and `resolved` are dropped.
 2. **Match** each incoming server to a local one: same id; else the same address (host compared ignoring case, port
-   missing = 22, user missing = empty). Each local server matches at most one incoming server, the first.
-3. Each server is then **new** (no match), **identical** (name, host, user, port, alias and key file all equal, with
-   the address rules of step 2 and a missing value equal to an empty one) or a **change** listing the fields that
-   differ (`name`, `host`, `user`, `port`, `sshConfigAlias`, `identityFile`). A matched server takes the document's
-   sign-in, settings and secret, and a changed one also its fields, when the user leaves it on Update (the default);
-   an identical one keeps its own fields as written here. Keep mine leaves the local server, its sign-in and its
+   missing = 22, user missing = empty). A server with a `resolved` entry (a Mac's, on either side) also matches
+   on the address it resolves to. Each local server matches at most one incoming server, the first.
+3. Each server is then **new** (no match), **identical** or a **change** listing the fields that differ (`name`,
+   `host`, `user`, `port`, `sshConfigAlias`, `identityFile`), comparing both servers through their resolved addresses
+   when they have them, with the address rules of step 2, and a missing value equal to an empty one. A Mac-only field
+   (`sshConfigAlias`, `identityFile`) the incoming server leaves out is not a difference. A matched server takes the
+   document's sign-in, settings and secret when the user leaves it on Update (the default), and a changed one takes
+   **only the fields that differ**; everything else stays as written here. A new host ends a Mac alias link (its
+   `sshConfigAlias` is dropped unless the document sets one, and the user and port the alias resolved to are kept as
+   explicit values). Keep mine leaves the local server, its sign-in and its
    settings alone.
 4. **Ids**: a server that matched keeps its local id; everything the document files under the incoming id (sign-in,
    settings, secrets) is moved to the local id. New servers keep their incoming id.
@@ -136,8 +143,8 @@ another.
    `ssh-ed25519`, `ecdsa-sha2-nistp256`, `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521`, `ssh-rsa`, then any other type
    in the document's order; the rest are skipped.
 10. **Replace everything** (after the app has saved a plain backup of what is here): the servers become the
-    document's, in its order and fitted to this platform, matched ones keeping their local id (rule 4) and identical
-    ones their own fields; local servers
+    document's, in its order and fitted to this platform, matched ones keeping their local id (rule 4) and updated as in
+    rule 3; local servers
     with no match are removed (the app forgets their sign-in, secrets and settings). Sign-ins, settings and the `"*"`
     rules are the document's, not merged. Preferences are applied as in rule 8, so `readOnly` is still
     `local OR incoming`. Host keys follow rule 9 in both modes: an import never removes a trusted key and never

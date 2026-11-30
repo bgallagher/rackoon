@@ -59,6 +59,7 @@ struct RackoonApp: App {
             ViewCommands()
             GoCommands()
             ServerCommands()
+            ConfigCommands()
         }
 
         Window("Rackoon Licence", id: LicenceSheetWindow.id) {
@@ -109,6 +110,10 @@ struct AppActions {
     var openTerminalHere: () -> Void
     /// Opens the search panel.
     var search: () -> Void = {}
+    /// File > Import / Export Configuration… and Show as QR Code (docs/config-transfer.md); nil when not available.
+    var importConfig: (() -> Void)?
+    var exportConfig: (() -> Void)?
+    var showConfigQR: (() -> Void)?
     var ipAddress: String?
     var tailscaleIP: String?
 }
@@ -281,6 +286,23 @@ struct AboutCommand: Commands {
     }
 }
 
+/// File > Import Configuration…, Export Configuration…, Show Configuration as QR Code… They only open the sheets; nothing
+/// on any server changes, so Read-only does not apply.
+struct ConfigCommands: Commands {
+    @FocusedValue(\.appActions) private var actions
+
+    var body: some Commands {
+        CommandGroup(replacing: .importExport) {
+            Button("Import Configuration…") { actions?.importConfig?() }
+                .disabled(actions?.importConfig == nil)
+            Button("Export Configuration…") { actions?.exportConfig?() }
+                .disabled(actions?.exportConfig == nil)
+            Button("Show Configuration as QR Code…") { actions?.showConfigQR?() }
+                .disabled(actions?.showConfigQR == nil)
+        }
+    }
+}
+
 struct TerminalCommands: Commands {
     @FocusedValue(\.terminalActions) private var actions
     @FocusedValue(\.screenAdd) private var add
@@ -331,6 +353,9 @@ struct ContentView: View {
     @State private var search = SearchState()
     /// The server whose connection details are being edited (the Edit Connection sheet).
     @State private var editing: Server?
+    @State private var showingExport = false
+    @State private var showingQR = false
+    @State private var importing: ConfigImportFlow?
     @Environment(\.openWindow) private var openWindow
     private let appearance = AppearanceStore.shared
 
@@ -417,6 +442,15 @@ struct ContentView: View {
         .sheet(item: $editing) { server in
             EditServerSheet(server: server, onSave: applyEdit) { editing = nil }
         }
+        .sheet(isPresented: $showingExport) {
+            ExportConfigSheet(servers: model.servers) { showingExport = false }
+        }
+        .sheet(isPresented: $showingQR) {
+            ConfigQRSheet(servers: model.servers) { showingQR = false }
+        }
+        .sheet(item: $importing) { flow in
+            ImportConfigSheet(flow: flow, model: model, imported: configImported) { importing = nil }
+        }
         .sheet(isPresented: pendingTrust) {
             if case .needsTrust(let offer) = model.phase, let server = model.selected {
                 HostKeySheet(server: server, offer: offer, onTrust: model.trustPending, onCancel: model.declineTrust)
@@ -433,6 +467,38 @@ struct ContentView: View {
             dockerWorkspace.forget(serverID: server.id)
             ServicesStore.shared.forget(serverID: server.id)
         }
+    }
+
+    /// File > Import Configuration…: pick a .rackoon file, then the sheet asks for a passphrase if needed and previews.
+    /// Not in demo mode: an import writes ~/.ssh/known_hosts and key files, which demo mode must never touch.
+    private func chooseConfigFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.rackoonConfig, .json]
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a Rackoon configuration (.rackoon) to import."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        importing = ConfigImportFlow(url: url, servers: { [model] in model.servers })
+    }
+
+    /// An import removed servers or changed where they connect: close what the window holds for the old ones, like
+    /// removing a server or saving Edit Connection does.
+    private func configImported(_ outcome: MacConfig.Outcome) {
+        for server in outcome.removed {
+            terminals.closeAll(for: server)
+            dockerWorkspace.forget(serverID: server.id)
+            AppIconStore.shared.forget(serverID: server.id)
+            ServicesStore.shared.forget(serverID: server.id)
+            ServiceVisibilityStore.shared.forget(serverID: server.id)
+            AlertMonitor.shared.forget(serverID: server.id)
+            VulnerabilityLookupSettings.shared.forget(serverID: server.id)
+        }
+        for server in outcome.changed {
+            terminals.closeAll(for: server)
+            dockerWorkspace.forget(serverID: server.id)
+            ServicesStore.shared.forget(serverID: server.id)
+        }
+        if model.selected != nil, selection == .dashboard { return }
+        if !outcome.removed.isEmpty { selection = .overview }
     }
 
     private var terminalActions: TerminalActions? {
@@ -468,6 +534,9 @@ struct ContentView: View {
                 selection = .terminal
             },
             search: { switcher.close(); search.open() },
+            importConfig: Demo.isOn ? nil : { chooseConfigFile() },
+            exportConfig: model.servers.isEmpty ? nil : { showingExport = true },
+            showConfigQR: model.servers.isEmpty ? nil : { showingQR = true },
             ipAddress: model.state.overview?.ipAddress,
             tailscaleIP: model.state.overview?.tailscaleIP)
     }
@@ -621,7 +690,7 @@ struct ContentView: View {
                 }
             }
         } else {
-            Welcome(addServer: { showingAdd = true })
+            Welcome(addServer: { showingAdd = true }, importConfig: Demo.isOn ? nil : { chooseConfigFile() })
         }
     }
 }
@@ -629,6 +698,7 @@ struct ContentView: View {
 /// The first screen, before any server is saved.
 private struct Welcome: View {
     let addServer: () -> Void
+    let importConfig: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 16) {
@@ -652,6 +722,10 @@ private struct Welcome: View {
                 .buttonStyle(.borderedProminent).controlSize(.large).handCursor()
                 .padding(.top, 4)
             Text("Pick a host from ~/.ssh/config or type one in.").font(.system(size: 12)).foregroundStyle(Theme.textMuted)
+            if let importConfig {
+                Button("Import a Configuration…", action: importConfig).buttonStyle(.link).handCursor()
+                    .padding(.top, 6)
+            }
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

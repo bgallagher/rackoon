@@ -275,6 +275,40 @@ final class AppModel {
         fleet.sync(servers: servers, selectedID: selectedID)
     }
 
+    /// A config import's servers, in their new order. Removed servers and servers whose connection changed lose what
+    /// belonged to the old connection (a saved sudo password, unlocked Docker, the snapshot of another address), like
+    /// `remove` and `update` do. Returns both, so the window can close what it holds for them (terminal tabs, Docker).
+    @discardableResult
+    func importServers(_ new: [Server]) -> (removed: [Server], changed: [Server]) {
+        let before = Dictionary(uniqueKeysWithValues: servers.map { ($0.id, $0) })
+        let ids = Set(new.map(\.id))
+        let removed = servers.filter { !ids.contains($0.id) }
+        let changed = new.filter { s in before[s.id].map { !$0.connectsLike(s) } ?? false }
+        for server in removed + changed {
+            SudoVault.shared.forget(server.id)
+            DockerElevation.shared.lock(server.id)
+            if before[server.id]?.host != new.first(where: { $0.id == server.id })?.host { store.deleteSnapshot(serverID: server.id) }
+            fleet.reset(server.id)
+        }
+        servers = new
+        persist()
+        if let id = selectedID, !ids.contains(id) {
+            disconnect()
+            selectedID = nil
+            state = ServerState()
+            phase = .idle
+        }
+        if selectedID == nil, let first = servers.first {
+            selectedID = first.id
+            if !Demo.isOn { UserDefaults.standard.set(first.id, forKey: "selectedServerID") }
+            connect(first)
+        } else if let selected, changed.contains(where: { $0.id == selected.id }) {
+            connect(selected)
+        }
+        fleet.sync(servers: servers, selectedID: selectedID)
+        return (removed, changed)
+    }
+
     /// `then` runs once the user has confirmed and the reboot has started (the Updates screen uses it to move to the
     /// Overview, which is where the waiting and reconnect progress is shown).
     func requestReboot(_ server: Server, then: (() -> Void)? = nil) {

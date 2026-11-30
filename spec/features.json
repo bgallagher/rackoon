@@ -516,7 +516,7 @@
       "id": "config.file", "title": "Export and import the whole configuration as a file, plain or encrypted with a passphrase, with a merging import preview",
       "commands": [],
       "platforms": {
-        "mac": {"status": "planned", "reason": "stage C2 (docs/config-transfer.md)"},
+        "mac": {"status": "done", "tests": ["RackoonMacTests.ConfigTransferMacTests", "RackoonCoreTests.ConfigStoresTests", "RackoonSSHSystemTests.KnownHostsFileTests"]},
         "android": {"status": "planned", "reason": "after the Mac and iPhone (docs/config-transfer.md)"},
         "ios": {"status": "planned", "reason": "stage C3 (docs/config-transfer.md)"},
         "web": {"status": "planned", "reason": "after the Mac and iPhone (docs/config-transfer.md)"}
@@ -526,7 +526,7 @@
       "id": "config.qr", "title": "Move the configuration to a phone by scanning QR codes shown with an unlock code",
       "commands": [],
       "platforms": {
-        "mac": {"status": "planned", "reason": "stage C2: show the codes (docs/config-transfer.md)"},
+        "mac": {"status": "done", "tests": ["RackoonMacTests.ConfigTransferMacTests/testQRCodesReadBackExactly", "RackoonCoreTests.ConfigTransferTests/testAQRTransferRoundTripsWithoutSecretsOrCustomIcons"]},
         "android": {"status": "planned", "reason": "scanning needs a QR library; after the Mac and iPhone"},
         "ios": {"status": "planned", "reason": "stage C3: scan the codes (docs/config-transfer.md)"},
         "web": {"status": "planned", "reason": "showing codes for a phone to scan; after the Mac and iPhone"}

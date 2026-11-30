@@ -152,7 +152,7 @@ public struct ConfigDocument: Sendable, Equatable {
     /// Catalog ids (spec/config-transfer.json, part `preferences`) with values of the catalog's type.
     public var preferences: [String: JSONValue] = [:]
     public var serverSettings: [String: ConfigServerSettings] = [:]
-    /// sha256 hex -> base64 PNG.
+    /// The hex of a `custom:` icon id -> base64 PNG.
     public var customIcons: [String: String] = [:]
     public var secrets: [String: ConfigSecret] = [:]
     public var exportedAt: String?
@@ -192,7 +192,7 @@ public struct ConfigPreference: Sendable, Equatable {
     static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 
     /// The value if it has this preference's type and limits, else nil (dropped).
-    func accept(_ value: JSONValue) -> JSONValue? {
+    public func accept(_ value: JSONValue) -> JSONValue? {
         switch (kind, value) {
         case (.bool, .bool): break
         case (.int, .int(let n)):
@@ -248,11 +248,19 @@ extension ConfigTransfer {
         !s.isEmpty && s.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || "@.-".unicodeScalars.contains($0) }
     }
 
+    /// A plain name or address: never a known_hosts pattern (`*` `?` `!`) or list (`,`), which the Mac writes into
+    /// ~/.ssh/known_hosts.
+    public static func isKeyHost(_ s: String) -> Bool {
+        !s.isEmpty && s.unicodeScalars.allSatisfy {
+            ("a"..."z").contains($0) || ("A"..."Z").contains($0) || ("0"..."9").contains($0) || "._:-".unicodeScalars.contains($0)
+        }
+    }
+
     private static func readHostKey(_ raw: JSONValue, index: Int) throws -> ConfigHostKey {
         let place = "host key \(index + 1)"
         guard let o = raw.object else { throw ConfigTransferError.damaged("\(place) is not an object") }
         let port = try port(o["port"], place)
-        guard let host = o["host"]?.string, !host.isEmpty, !host.contains(where: \.isWhitespace), let port,
+        guard let host = o["host"]?.string, isKeyHost(host), let port,
               let type = o["type"]?.string, isKeyType(type), let key = o["key"]?.string, isBase64(key) else {
             throw ConfigTransferError.damaged("\(place) is incomplete")
         }
@@ -270,8 +278,9 @@ extension ConfigTransfer {
         return s
     }
 
+    /// The hex of a `custom:` icon id, as `AppIconRef` accepts it.
     private static func isCustomIconID(_ s: String) -> Bool {
-        s.count == 64 && s.unicodeScalars.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }
+        (16...64).contains(s.count) && s.unicodeScalars.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }
     }
 
     /// Reads a parsed document. `secrets` is true only for an encrypted file; a QR transfer passes `customIcons: false`.
@@ -676,7 +685,7 @@ extension ConfigTransfer {
     public static func fit(_ server: ConfigServer, platform: String) -> ConfigServer {
         guard platform != "mac" else { return server }
         var s = server
-        if s.sshConfigAlias != nil, let r = s.resolved {
+        if let r = s.resolved {
             s.host = r.host
             s.user = r.user ?? s.user
             s.port = r.port ?? s.port
@@ -696,17 +705,54 @@ extension ConfigTransfer {
     private struct Address: Equatable { let host: String, user: String, port: Int }
     private static func address(_ s: ConfigServer) -> Address { Address(host: s.host.lowercased(), user: s.user ?? "", port: s.port ?? 22) }
 
+    /// Where a local server really connects: its `resolved` host, user and port when it has them (a Mac alias).
+    static func effective(_ s: ConfigServer) -> ConfigServer {
+        guard let r = s.resolved else { return s }
+        var e = s
+        e.host = r.host
+        e.user = r.user ?? s.user
+        e.port = r.port ?? s.port
+        return e
+    }
+
     private static func differences(_ local: ConfigServer, _ incoming: ConfigServer) -> [String] {
-        serverFields.filter { field in
+        let here = effective(local), there = effective(incoming)
+        return serverFields.filter { field in
             switch field {
-            case "name": local.name != incoming.name
-            case "host": local.host.lowercased() != incoming.host.lowercased()
-            case "user": (local.user ?? "") != (incoming.user ?? "")
-            case "port": (local.port ?? 22) != (incoming.port ?? 22)
-            case "sshConfigAlias": (local.sshConfigAlias ?? "") != (incoming.sshConfigAlias ?? "")
-            default: (local.identityFile ?? "") != (incoming.identityFile ?? "")
+            case "name": here.name != there.name
+            case "host": here.host.lowercased() != there.host.lowercased()
+            case "user": (here.user ?? "") != (there.user ?? "")
+            case "port": (here.port ?? 22) != (there.port ?? 22)
+            // A Mac-only field the document leaves out is not a change, and an update keeps it.
+            case "sshConfigAlias": incoming.sshConfigAlias != nil && (here.sshConfigAlias ?? "") != incoming.sshConfigAlias
+            default: incoming.identityFile != nil && (here.identityFile ?? "") != incoming.identityFile
             }
         }
+    }
+
+    /// The local server with only the changed fields taken from the document. A new host ends a Mac alias link, and a
+    /// changed address makes the old `resolved` stale.
+    public static func updated(_ local: ConfigServer, with incoming: ConfigServer, changes: [String]) -> ConfigServer {
+        var s = local
+        for field in changes {
+            switch field {
+            case "name": s.name = incoming.name
+            case "host": s.host = incoming.host
+            case "user": s.user = incoming.user
+            case "port": s.port = incoming.port
+            case "sshConfigAlias": s.sshConfigAlias = incoming.sshConfigAlias
+            case "identityFile": s.identityFile = incoming.identityFile
+            default: break
+            }
+        }
+        if changes.contains("host"), !changes.contains("sshConfigAlias") {
+            s.sshConfigAlias = nil
+            // The user and port the alias gave become explicit.
+            s.user = s.user ?? local.resolved?.user
+            s.port = s.port ?? local.resolved?.port
+        }
+        if changes.contains(where: { ["host", "user", "port"].contains($0) }) { s.resolved = nil }
+        return s
     }
 
     private static func rank(_ type: String) -> Int { hostKeyOrder.firstIndex(of: type) ?? hostKeyOrder.count }
@@ -742,7 +788,9 @@ extension ConfigTransfer {
             used.insert(s.id)
         }
         for s in fitted where matches[s.id] == nil {
-            if let candidate = local.servers.first(where: { !used.contains($0.id) && address($0) == address(s) }) {
+            if let candidate = local.servers.first(where: {
+                !used.contains($0.id) && [address($0), address(effective($0))].contains { [address(s), address(effective(s))].contains($0) }
+            }) {
                 matches[s.id] = (candidate, "address")
                 used.insert(candidate.id)
             }
@@ -791,10 +839,8 @@ extension ConfigTransfer {
         if choices.replace {
             let here = Dictionary(uniqueKeysWithValues: local.servers.map { ($0.id, $0) })
             result.servers = plan.servers.map { p in
-                if p.kind == .identical, let id = p.localID, let s = here[id] { return s }
-                var s = p.incoming
-                s.id = p.resultID
-                return s
+                guard let id = p.localID, let s = here[id] else { return p.incoming }
+                return updated(s, with: p.incoming, changes: p.changes)
             }
             for p in plan.servers {
                 let source = p.incoming.id, target = p.resultID
@@ -808,12 +854,11 @@ extension ConfigTransfer {
         }
 
         let taken = plan.servers.filter { $0.kind == .new || !choices.keep.contains($0.incoming.id) }
-        var updated: [String: ConfigServer] = [:]
-        for p in taken where p.kind == .change { if let id = p.localID { updated[id] = p.incoming } }
+        var changed: [String: ConfigServerPlan] = [:]
+        for p in taken where p.kind == .change { if let id = p.localID { changed[id] = p } }
         result.servers = local.servers.map { s in
-            guard var u = updated[s.id] else { return s }
-            u.id = s.id
-            return u
+            guard let p = changed[s.id] else { return s }
+            return updated(s, with: p.incoming, changes: p.changes)
         } + plan.servers.filter { $0.kind == .new }.map(\.incoming)
         result.signIn = local.signIn
         result.serverSettings = local.serverSettings
