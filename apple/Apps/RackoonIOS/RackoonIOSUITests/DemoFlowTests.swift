@@ -202,6 +202,36 @@ final class SearchFlowTests: DemoFlow {
     }
 }
 
+final class ConfigTransferFlowTests: DemoFlow {
+    /// The simulator has no camera: demo mode feeds the made-up transfer's codes one at a time instead.
+    func testExportThenScanTheDemoCodesAndImport() {
+        tab("Servers")
+        waitFor(app.buttons["Settings"]).tap()
+        tap("configExport")
+        tap("configCreateFile")
+        waitFor(element("configShare"), 20)
+        tap("exportClose")
+
+        tap("configScan")
+        let field = element("unlockCodeField")
+        var taps = 0
+        while !field.exists && taps < 12 {
+            tap("scanDemoCode")
+            taps += 1
+        }
+        waitFor(field).tap()
+        field.typeText("R4CC0-0NDEM")
+        tap("unlockButton")
+        waitFor(element("importServer-demo-nas"), 30)
+        tap("importButton")
+        waitFor(element("importDone"), 20)
+        tap("importClose")
+        tap("settingsDone")
+        waitFor(app.staticTexts["backup-nas"])
+        XCTAssertTrue(app.staticTexts["homelab (rack)"].exists, "the matching server was updated")
+    }
+}
+
 final class ReadOnlyFlowTests: DemoFlow {
     func testReadOnlyTurnsChangesOffButNotReads() {
         tab("Servers")

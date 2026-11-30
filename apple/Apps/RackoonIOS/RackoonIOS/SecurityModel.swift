@@ -122,6 +122,8 @@ final class VulnerabilityLookupSettings {
     func set(_ on: Bool, server id: String) { if on { servers.insert(id) } else { servers.remove(id) }; save() }
     func setAll(_ on: Bool) { all = on; save() }
     func forget(serverID: String) { if servers.remove(serverID) != nil { save() } }
+    /// The per-server opt-ins at once, from a config import.
+    func replaceServers(_ ids: Set<String>) { servers = ids; save() }
 
     private func save() {
         defaults?.set(all, forKey: Self.allKey)

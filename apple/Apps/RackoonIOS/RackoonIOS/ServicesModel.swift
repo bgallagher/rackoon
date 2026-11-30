@@ -121,6 +121,12 @@ final class ServiceVisibilityStore {
         if rules.forget(serverID: serverID) { save() }
     }
 
+    /// Every choice at once, from a config import.
+    func replaceRules(_ overrides: [String: Bool]) {
+        rules = ServiceVisibility(overrides)
+        save()
+    }
+
     private func save() {
         guard let file, let data = try? JSONEncoder().encode(rules.overrides) else { return }
         try? data.write(to: file, options: .atomic)

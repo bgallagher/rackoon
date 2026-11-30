@@ -73,6 +73,12 @@ final class ServersModel {
         return (nil, !old.connectsLike(new))
     }
 
+    /// The whole list at once, from a config import (already checked by the format's rules).
+    func replaceAll(_ list: [Server]) {
+        servers = list
+        save()
+    }
+
     func remove(id: String) {
         servers.removeAll { $0.id == id }
         store.deleteSnapshot(serverID: id)

@@ -115,6 +115,10 @@ struct StatusLight: View {
 private struct EmptyServers: View {
     @Environment(AppModel.self) private var model
     let add: () -> Void
+    @State private var asking = false
+    @State private var scanning = false
+    @State private var choosingFile = false
+    @State private var importing: ConfigImportFlow?
 
     var body: some View {
         let t = model.tokens
@@ -124,9 +128,21 @@ private struct EmptyServers: View {
             Text("Add a server you reach over SSH, or try the demo to look around first.")
                 .multilineTextAlignment(.center).foregroundStyle(t.secondary)
             Button("Add Server", action: add).buttonStyle(.borderedProminent)
+            Button("Import a Configuration…") { asking = true }
             Button("Try the Demo") { model.setDemo(true) }
         }
         .padding(32)
+        .confirmationDialog("Import a configuration", isPresented: $asking) {
+            Button("Scan QR Codes") { scanning = true }
+            Button("Choose a File") { choosingFile = true }
+        } message: {
+            Text("From a Mac (File › Show Configuration as QR Code), or a .rackoon file exported on another device.")
+        }
+        .sheet(isPresented: $scanning) { ScanConfigScreen() }
+        .sheet(item: $importing) { ImportConfigScreen(flow: $0) }
+        .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.rackoonConfig, .json]) { result in
+            if case .success(let url) = result { importing = .reading(url, model: model) }
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 # Config transfer: export, import, QR
 
-Status: approved 2026-11-27. Stage C1 (spec and cores) is built on branch `feature/config-transfer` (PR #24) and C2
-(Mac) on `feature/config-transfer-mac`; C3 (iPhone) is next. The format's exact rules are in [spec/config-transfer.md](../spec/config-transfer.md), which wins
+Status: approved 2026-11-27. Stages C1 (spec and cores, PR #24) and C2 (Mac, PR #25) are merged; C3 (iPhone) is built
+on `feature/config-transfer-ios`. Android and web screens are next. The format's exact rules are in [spec/config-transfer.md](../spec/config-transfer.md), which wins
 where this page summarises.
 
 Move a whole Rackoon setup between devices (Mac, iPhone, Android, web) and keep backups: one file format shared by
@@ -154,6 +154,15 @@ types (Swift keeps a copy, tested equal to the file).
    - scan QR (camera; demo mode can inject parts so the simulator UI test runs);
    - the same preview;
    - secrets saved to the Keychain.
+   Built: `ConfigTransfer.swift` in RackoonIOS (`PhoneConfig` and an `AppModel` extension: what the phone holds as a
+   document, and an import written back through `AppModel.importServers`, Core's `ConfigStores`, `known_hosts.json`
+   and the sign-in Keychain; keys and passwords from an encrypted file go to the Keychain, a key the phone can't read
+   is explained and asked for) and `ConfigTransferScreens.swift` (Settings › Configuration: Export Configuration…
+   (plain or encrypted, optionally with passwords and keys, shared through the share sheet), Import from a File…,
+   Scan QR Codes… (AVFoundation camera); Import a Configuration… on the empty server list; `.rackoon` files opened
+   from Files or AirDrop show the same preview). Replace everything saves a plain backup in Documents/Backups. Demo
+   mode offers "Scan the Demo's Next Code" (`DemoTransfer`, unlock code R4CC0-0NDEM) so the simulator, which has no
+   camera, and the UI test (`ConfigTransferFlowTests`) can run the whole scan.
 4. Later: Android and web screens (Android scanning needs a QR library); importing web-only settings (ntfy, webhooks)
    between web instances.
 
