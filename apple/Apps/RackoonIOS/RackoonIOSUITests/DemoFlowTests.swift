@@ -127,11 +127,19 @@ final class SecurityFlowTests: DemoFlow {
         var scrolls = 0
         while !(turnOn.exists && turnOn.isHittable) && scrolls < 8 { app.swipeUp(); scrolls += 1 }
         turnOn.tap()
-        // Demo mode answers from made-up advisories (ids in 2099); nothing is sent to OSV.dev.
+        // Demo mode answers from made-up advisories (ids in 2099); nothing is sent to OSV.dev. The result replaces
+        // "Asking OSV.dev…" in the section just tapped, so it is on screen: wait for it first. Swiping while the lookup
+        // runs (as this test once did) scrolls the list past it, and a List row off screen is not in the accessibility
+        // tree, so it never appeared on a slow CI simulator. Scroll a little at a time only if it is still not there.
         let group = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Fix waiting in the updates'")).firstMatch
+        var found = group.waitForExistence(timeout: 30)
         var tries = 0
-        while !group.exists && tries < 8 { app.swipeUp(); tries += 1 }
-        XCTAssertTrue(group.waitForExistence(timeout: 20), "the lookup found the demo's waiting fix")
+        while !found && tries < 4 {
+            app.swipeUp()
+            tries += 1
+            found = group.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(found, "the lookup found the demo's waiting fix")
     }
 }
 
