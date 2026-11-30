@@ -44,13 +44,13 @@ final class AppModel {
     private(set) var alerts: AlertMonitor!
     @ObservationIgnored private let makeVault: (Bool) -> SudoVault
 
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let dataDirectory: URL
+    @ObservationIgnored let defaults: UserDefaults
+    @ObservationIgnored let dataDirectory: URL
     @ObservationIgnored private let secrets: any SecretStore
     /// "iPhone" or "iPad", for advice that names this device.
     @ObservationIgnored let deviceName: String
     /// False in tests: icons are never downloaded.
-    @ObservationIgnored private let network: Bool
+    @ObservationIgnored let network: Bool
     static let demoKey = "demoMode"
 
     /// `dataDirectory` is where servers.json, known_hosts.json, sign-in.json and the snapshots live (Application
@@ -273,17 +273,42 @@ final class AppModel {
 
     func update(id: String, with draft: ServersModel.Draft) -> String? {
         let (problem, changed) = servers.update(id: id, with: draft)
-        if changed, let server = servers.server(id: id) {
-            trust.reset(server)
-            fleet.reset(id)
-            terminals.closeAll(for: id)
-            docker.forget(id)
-            updatesModels[id] = nil
-            forgetToolModels(id)
-            elevation.lock(id)
-            vault.forget(id)   // a saved sudo password belongs to the old address
-        }
+        if changed, let server = servers.server(id: id) { addressChanged(server) }
         return problem
+    }
+
+    /// A server now connects somewhere else: everything live that holds the old address goes.
+    private func addressChanged(_ server: Server) {
+        let id = server.id
+        trust.reset(server)
+        fleet.reset(id)
+        terminals.closeAll(for: id)
+        docker.forget(id)
+        updatesModels[id] = nil
+        forgetToolModels(id)
+        elevation.lock(id)
+        vault.forget(id)   // a saved sudo password belongs to the old address
+    }
+
+    /// A config import's server list, in its order. Servers no longer in it are removed like a swipe would; those whose
+    /// address changed drop their live connections. Returns what was removed and what changed address.
+    @discardableResult
+    func importServers(_ list: [Server]) -> (removed: [Server], changed: [Server]) {
+        let old = servers.servers
+        let kept = Set(list.map(\.id))
+        let removed = old.filter { !kept.contains($0.id) }
+        for server in removed { remove(id: server.id) }
+        servers.replaceAll(list)
+        var changed: [Server] = []
+        for server in list {
+            if let before = old.first(where: { $0.id == server.id }), !before.connectsLike(server) {
+                addressChanged(server)
+                changed.append(server)
+            } else {
+                trust.reset(server)   // a host key the import trusted shows at once
+            }
+        }
+        return (removed, changed)
     }
 
     func remove(id: String) {

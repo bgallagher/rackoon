@@ -178,6 +178,9 @@ final class AlertMonitor {
     func acknowledge(_ alert: ServerAlert, _ seen: Bool = true) { book.acknowledge(alert.id, seen); save() }
     func acknowledgeAll(server: String? = nil) { book.acknowledgeAll(server: server); save() }
     func mute(_ alert: ServerAlert, _ on: Bool = true) { book.mute(alert.id, on); save() }
+    var mutedIDs: Set<String> { book.muted }
+    /// A config import's mutes.
+    func setMuted(_ ids: Set<String>) { book.setMuted(ids); save() }
     func clearHistory(server: String? = nil) { book.clearHistory(server: server); save() }
 
     /// A removed server's alerts go with it.

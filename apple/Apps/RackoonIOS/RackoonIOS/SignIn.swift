@@ -115,6 +115,28 @@ final class SignInStore {
 
     func hasSecret(for serverID: String) -> Bool { (try? secrets.read(serverID)) != nil }
 
+    /// A config import's method for a server whose key or password did not come with it: the method is kept and the
+    /// server asks for the secret (its Overview says so). A different method's old secret is deleted, never reused.
+    func importMethod(_ method: SignInMethod, for serverID: String) {
+        guard method != self.method(for: serverID) else { return }
+        try? secrets.delete(serverID)
+        set(method, for: serverID)
+    }
+
+    /// The key or password of a server, for an encrypted config export only.
+    func exportSecret(for serverID: String) -> ConfigSecret? {
+        switch method(for: serverID) {
+        case .tailscale:
+            return nil
+        case .key:
+            guard let data = try? secrets.read(serverID), let key = try? JSONDecoder().decode(KeySecret.self, from: data) else { return nil }
+            return ConfigSecret(privateKey: key.text, passphrase: key.passphrase)
+        case .password:
+            guard let data = try? secrets.read(serverID) else { return nil }
+            return ConfigSecret(password: String(decoding: data, as: UTF8.self))
+        }
+    }
+
     /// What the transport signs in with. A key or password that is missing (deleted from the Keychain, restored backup)
     /// gives nil, which the Overview explains instead of trying something else.
     func auth(for serverID: String) -> SSHAuth? {

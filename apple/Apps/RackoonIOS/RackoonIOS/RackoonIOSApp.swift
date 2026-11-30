@@ -36,6 +36,8 @@ struct RootView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("rootTab") private var tab = "dashboard"
+    /// A .rackoon file opened from Files, AirDrop or another app.
+    @State private var opened: ConfigImportFlow?
 
     private var unseenAlerts: Int {
         let known = Set(model.servers.servers.map(\.id))
@@ -73,6 +75,11 @@ struct RootView: View {
                     model.alerts.start()
                 }
             }
+            .onOpenURL { url in
+                guard url.isFileURL else { return }
+                opened = .reading(url, model: model)
+            }
+            .sheet(item: $opened) { ImportConfigScreen(flow: $0) }
             .preferredColorScheme(model.appearance.fixedColorScheme)
             .onAppear { model.appearance.setSystemIsDark(colorScheme == .dark) }
             .onChange(of: colorScheme) { _, scheme in

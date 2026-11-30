@@ -11,6 +11,7 @@
 		6695618281BBF56101D30F9E /* themes.json in Resources */ = {isa = PBXBuildFile; fileRef = 4337FECCA4ABC17EFB6A79F0 /* themes.json */; };
 		7D04DA3F288E45B9FA45A7A9 /* RackoonSSHEmbedded in Frameworks */ = {isa = PBXBuildFile; productRef = ED2153C783A64DD4430B33A1 /* RackoonSSHEmbedded */; };
 		BAF25A90929912BA8CB8FBBF /* RackoonCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8AFF3563EFB15534FEE6B6D6 /* RackoonCore */; };
+		A1C0F1E2D3B4A59687C0FFEE /* RackoonAppleCrypto in Frameworks */ = {isa = PBXBuildFile; productRef = A1C0F1E2D3B4A59687C0FFEF /* RackoonAppleCrypto */; };
 		F5F9ACD1985968BE116911B3 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 235C005E9B3067049B7B6721 /* SwiftTerm */; };
 /* End PBXBuildFile section */
 
@@ -79,6 +80,7 @@
 				BAF25A90929912BA8CB8FBBF /* RackoonCore in Frameworks */,
 				7D04DA3F288E45B9FA45A7A9 /* RackoonSSHEmbedded in Frameworks */,
 				076002896E07B962AE44C01A /* RackoonDemo in Frameworks */,
+				A1C0F1E2D3B4A59687C0FFEE /* RackoonAppleCrypto in Frameworks */,
 				F5F9ACD1985968BE116911B3 /* SwiftTerm in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -160,6 +162,7 @@
 				8AFF3563EFB15534FEE6B6D6 /* RackoonCore */,
 				ED2153C783A64DD4430B33A1 /* RackoonSSHEmbedded */,
 				6FC4104E2400FFE754EA1CEC /* RackoonDemo */,
+				A1C0F1E2D3B4A59687C0FFEF /* RackoonAppleCrypto */,
 				235C005E9B3067049B7B6721 /* SwiftTerm */,
 			);
 			productName = RackoonIOS;
@@ -358,6 +361,7 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Rackoon;
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID unlocks a sudo password you chose to remember on this device.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "The camera scans the QR codes another device shows to move a Rackoon configuration to this one.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Rackoon connects to your servers over SSH, including servers on your local network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -449,6 +453,7 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Rackoon;
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID unlocks a sudo password you chose to remember on this device.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "The camera scans the QR codes another device shows to move a Rackoon configuration to this one.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Rackoon connects to your servers over SSH, including servers on your local network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -535,6 +540,10 @@
 		6FC4104E2400FFE754EA1CEC /* RackoonDemo */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RackoonDemo;
+		};
+		A1C0F1E2D3B4A59687C0FFEF /* RackoonAppleCrypto */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RackoonAppleCrypto;
 		};
 		8AFF3563EFB15534FEE6B6D6 /* RackoonCore */ = {
 			isa = XCSwiftPackageProductDependency;

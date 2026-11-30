@@ -1,10 +1,15 @@
 import RackoonCore
 import SwiftUI
 
-/// Theme (Automatic or any of the shared themes), the Read-only switch and demo mode.
+/// Theme (Automatic or any of the shared themes), the Read-only switch, moving the configuration between devices and
+/// demo mode.
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var exporting = false
+    @State private var choosingFile = false
+    @State private var scanning = false
+    @State private var importing: ConfigImportFlow?
 
     var body: some View {
         let t = model.tokens
@@ -36,6 +41,23 @@ struct SettingsScreen: View {
                 .listRowBackground(t.card)
 
                 Section {
+                    Group {
+                        Button("Export Configuration…") { exporting = true }
+                            .accessibilityIdentifier("configExport")
+                        Button("Import from a File…") { choosingFile = true }
+                            .accessibilityIdentifier("configImportFile")
+                        Button("Scan QR Codes…") { scanning = true }
+                            .accessibilityIdentifier("configScan")
+                    }
+                    .foregroundStyle(t.accent)
+                } header: {
+                    Text("Configuration")
+                } footer: {
+                    Text("Move your servers, trusted host keys, preferences and settings to or from another device, or keep a backup. On a Mac: File › Show Configuration as QR Code.")
+                }
+                .listRowBackground(t.card)
+
+                Section {
                     Toggle("Demo Mode", isOn: Binding(get: { model.isDemo }, set: { model.setDemo($0) }))
                         .accessibilityIdentifier("demoToggle")
                 } footer: {
@@ -51,7 +73,13 @@ struct SettingsScreen: View {
             .themedList(t)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { dismiss() } }
+            .toolbar { Button("Done") { dismiss() }.accessibilityIdentifier("settingsDone") }
+            .sheet(isPresented: $exporting) { ExportConfigScreen() }
+            .sheet(isPresented: $scanning) { ScanConfigScreen() }
+            .sheet(item: $importing) { ImportConfigScreen(flow: $0) }
+            .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.rackoonConfig, .json]) { result in
+                if case .success(let url) = result { importing = .reading(url, model: model) }
+            }
         }
     }
 }

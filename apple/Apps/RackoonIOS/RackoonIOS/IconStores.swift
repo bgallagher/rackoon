@@ -109,6 +109,32 @@ final class AppIconStore {
         if choices.forget(serverID: serverID) { saveChoices() }
     }
 
+    /// Every choice at once, from a config import.
+    func replaceChoices(_ overrides: [String: String]) {
+        choices = IconChoices(overrides)
+        saveChoices()
+    }
+
+    /// The PNG of one of the user's own images, for a config export.
+    func customPNG(_ id: String) -> Data? {
+        guard let ref = AppIconRef(id: id), case .custom = ref else { return nil }
+        return try? Data(contentsOf: file(for: ref))
+    }
+
+    /// Adds an image from a config import under the name it had on the other device. Only something UIKit can read is
+    /// kept, redrawn at 256 px like an image the user picks; true when it was added or was already here.
+    @discardableResult
+    func addCustom(hex: String, png: Data) -> Bool {
+        guard let ref = AppIconRef(id: "custom:" + hex), case .custom = ref else { return false }
+        if customIcons.contains(ref.id) { return true }
+        guard png.count <= Self.maxImportBytes, let drawn = FaviconStore.renderPNG(png, side: 256), let image = UIImage(data: drawn) else { return false }
+        try? FileManager.default.createDirectory(at: customDirectory, withIntermediateDirectories: true)
+        guard (try? drawn.write(to: file(for: ref), options: .atomic)) != nil else { return false }
+        images[ref.id] = image
+        customIcons.insert(ref.id, at: 0)
+        return true
+    }
+
     private func saveChoices() {
         if let data = try? JSONEncoder().encode(choices.overrides) { try? data.write(to: choicesFile, options: .atomic) }
     }
