@@ -261,3 +261,45 @@ final class ConfigTransferTests: XCTestCase {
                        .array([.bool(true), .int(1), .double(1.5), .null, .string("x")]))
     }
 }
+
+/// The apps' flat stores <-> the document's per-server settings (`ConfigStores`).
+final class ConfigStoresTests: XCTestCase {
+    private let flat = ConfigStores.Flat(
+        icons: ["s1|immich": "immich", "s1|immich|ml": "", "s1|service:nginx.service": "nginx", "s2|x": "y", "gone|z": "q"],
+        services: ["s1|nginx.service": false, "*|snapd.service": false, "s2|cups.service": true],
+        lookup: ["s1", "gone"],
+        muted: ["s1|disk|/srv", "s2|updates|security", "gone|disk|/"])
+
+    func testSettingsAreGroupedByServerWithTheServerIdTakenOff() {
+        let s = ConfigStores.settings(flat, servers: ["s1", "s2"])
+        XCTAssertEqual(s["s1"], ConfigServerSettings(icons: ["immich": "immich", "immich|ml": "", "service:nginx.service": "nginx"],
+                                                     services: ["nginx.service": false], vulnerabilityLookup: true, mutedAlerts: ["disk|/srv"]))
+        XCTAssertEqual(s["s2"], ConfigServerSettings(icons: ["x": "y"], services: ["cups.service": true], mutedAlerts: ["updates|security"]))
+        XCTAssertEqual(s["*"], ConfigServerSettings(services: ["snapd.service": false]))
+        XCTAssertNil(s["gone"], "only the servers asked for")
+    }
+
+    func testApplyReplacesTheOwnersEntriesAndKeepsTheRest() {
+        let incoming: [String: ConfigServerSettings] = [
+            "s1": ConfigServerSettings(icons: ["paperless": "paperless"], mutedAlerts: ["updates|security"]),
+            "*": ConfigServerSettings(services: ["tailscaled.service": true]),
+        ]
+        let out = ConfigStores.apply(incoming, owners: ["s1", "*"], to: flat)
+        XCTAssertEqual(out.icons, ["s1|paperless": "paperless", "s2|x": "y", "gone|z": "q"])
+        XCTAssertEqual(out.services, ["*|tailscaled.service": true, "s2|cups.service": true])
+        XCTAssertEqual(out.lookup, ["gone"], "s1's opt-in was dropped by the import; another server's stays")
+        XCTAssertEqual(out.muted, ["s1|updates|security", "s2|updates|security", "gone|disk|/"])
+    }
+
+    func testARoundTripChangesNothing() {
+        let servers = ["s1", "s2"]
+        let out = ConfigStores.apply(ConfigStores.settings(flat, servers: servers), owners: Set(servers + ["*"]), to: flat)
+        XCTAssertEqual(out, flat)
+    }
+
+    func testEveryServerRulesNeverCarryIcons() {
+        let out = ConfigStores.apply(["*": ConfigServerSettings(icons: ["a": "b"], services: ["s": true])], owners: ["*"], to: ConfigStores.Flat())
+        XCTAssertEqual(out.icons, [:])
+        XCTAssertEqual(out.services, ["*|s": true])
+    }
+}

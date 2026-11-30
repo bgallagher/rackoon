@@ -1,7 +1,7 @@
 # Config transfer: export, import, QR
 
-Status: approved 2026-11-27. Stage C1 (spec and cores) is built on branch `feature/config-transfer`; C2 (Mac) and C3
-(iPhone) are next. The format's exact rules are in [spec/config-transfer.md](../spec/config-transfer.md), which wins
+Status: approved 2026-11-27. Stage C1 (spec and cores) is built on branch `feature/config-transfer` (PR #24) and C2
+(Mac) on `feature/config-transfer-mac`; C3 (iPhone) is next. The format's exact rules are in [spec/config-transfer.md](../spec/config-transfer.md), which wins
 where this page summarises.
 
 Move a whole Rackoon setup between devices (Mac, iPhone, Android, web) and keep backups: one file format shared by
@@ -144,6 +144,11 @@ types (Swift keeps a copy, tested equal to the file).
    - the import preview sheet;
    - `ssh -G` resolution for aliases;
    - reading and writing known_hosts.
+   Built: `ConfigTransferMac.swift` (what the Mac holds as a document, and an import written back: servers through
+   `AppModel.importServers`, settings through Core's `ConfigStores`, host keys through `KnownHostsFile`, keys into
+   `~/.ssh/rackoon`, a backup in `Application Support/Rackoon/backups` before Replace everything) and
+   `ConfigTransferViews.swift` (the sheets; File > Import/Export Configuration…, Show Configuration as QR Code…, and
+   Import a Configuration… on the welcome page). Import is off in demo mode, which must never write ~/.ssh.
 3. **C3 iPhone**:
    - export and import through the Files app and the share sheet (AirDrop);
    - scan QR (camera; demo mode can inject parts so the simulator UI test runs);

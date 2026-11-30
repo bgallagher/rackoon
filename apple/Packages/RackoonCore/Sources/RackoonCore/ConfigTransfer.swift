@@ -192,7 +192,7 @@ public struct ConfigPreference: Sendable, Equatable {
     static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 
     /// The value if it has this preference's type and limits, else nil (dropped).
-    func accept(_ value: JSONValue) -> JSONValue? {
+    public func accept(_ value: JSONValue) -> JSONValue? {
         switch (kind, value) {
         case (.bool, .bool): break
         case (.int, .int(let n)):
@@ -250,7 +250,7 @@ extension ConfigTransfer {
 
     /// A plain name or address: never a known_hosts pattern (`*` `?` `!`) or list (`,`), which the Mac writes into
     /// ~/.ssh/known_hosts.
-    static func isKeyHost(_ s: String) -> Bool {
+    public static func isKeyHost(_ s: String) -> Bool {
         !s.isEmpty && s.unicodeScalars.allSatisfy {
             ("a"..."z").contains($0) || ("A"..."Z").contains($0) || ("0"..."9").contains($0) || "._:-".unicodeScalars.contains($0)
         }
